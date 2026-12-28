@@ -166,6 +166,11 @@ export class Game extends Component {
 
         this.player.update(dt, this.maze);
 
+        // 第一人称看不到自己的模型；
+        if (this.playerModel && this.playerModel.node) {
+            this.playerModel.node.active = this.player.viewMode !== 0;
+        }
+
         // 出口门：走近 → 打开；掉进坑 → 过关
         this.door.update(dt, this.player);
         if (this.door.fell) { this.won = true; return; }
