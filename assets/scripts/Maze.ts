@@ -15,7 +15,6 @@ export class Maze {
     cellWall: Uint8Array;   // idx*2 + dir, dir: 0=右(竖墙) 1=下(横墙)
     spawn = { x: 0, y: 0 };
     exit = { x: 0, y: 0 };
-    notes: { x: number; y: number }[] = [];
 
     constructor(seed?: number) {
         if (seed !== undefined) this.seed = seed;
@@ -51,7 +50,6 @@ export class Maze {
         this.ensureConnectivity();
         this.addCellWalls();
         this.pickSpawnAndExit();
-        this.placeNotes();
     }
 
     /* 1. 在 N×N 上随机挖出可走的格 */
@@ -227,42 +225,4 @@ export class Maze {
         return dist;
     }
 
-    /* 5. 纸条位置 */
-    private placeNotes(): void {
-        const comp = this.largestComponent();
-        const dSpawn = this.bfsDistances(this.spawn.x, this.spawn.y);
-        const dExit = this.bfsDistances(this.exit.x, this.exit.y);
-        const cand: number[] = [];
-        for (const c of comp) {
-            const cx = c % N, cy = (c / N) | 0;
-            if (cx === this.spawn.x && cy === this.spawn.y) continue;
-            if (cx === this.exit.x && cy === this.exit.y) continue;
-            if (dSpawn[c] < 4 || dExit[c] < 2) continue;
-            cand.push(c);
-        }
-        // 洗牌
-        for (let i = cand.length - 1; i > 0; i--) {
-            const j = Math.floor(this.rnd() * (i + 1));
-            const t = cand[i]; cand[i] = cand[j]; cand[j] = t;
-        }
-        const picked: number[] = [];
-        for (const c of cand) {
-            if (picked.length >= 8) break;
-            const cx = c % N, cy = (c / N) | 0;
-            let ok = true;
-            for (const p of picked) {
-                const px = p % N, py = (p / N) | 0;
-                if (Math.abs(px - cx) + Math.abs(py - cy) < 5) { ok = false; break; }
-            }
-            if (ok) picked.push(c);
-        }
-        // 不够再放宽
-        if (picked.length < 8) {
-            for (const c of cand) {
-                if (picked.length >= 8) break;
-                if (!picked.includes(c)) picked.push(c);
-            }
-        }
-        this.notes = picked.map(i => ({ x: i % N, y: (i / N) | 0 }));
-    }
 }

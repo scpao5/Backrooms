@@ -15,6 +15,11 @@ export class Player {
     x = 0; z = 0;         // 逻辑坐标（环形，取模前的世界坐标）
     yaw = 0; pitch = 0;
 
+    /** 视角模式: 0=第一人称, 1=越肩, 2=第三人称 */
+    viewMode = 0;
+    /** 触屏摇杆输入（-1..1） */
+    stickX = 0; stickY = 0;
+
     stamina = STAMINA_MAX;
     crouching = false;
     sprinting = false;
@@ -78,6 +83,10 @@ export class Player {
         const rightX = Math.cos(this.yaw), rightZ = -Math.sin(this.yaw);
 
         let mx = 0, mz = 0;
+        if (Math.abs(this.stickX) > 0.05 || Math.abs(this.stickY) > 0.05) {
+            mx = fwdX * this.stickY + rightX * this.stickX;
+            mz = fwdZ * this.stickY + rightZ * this.stickX;
+        }
         if (f.fwd) { mx += fwdX; mz += fwdZ; }
         if (f.back) { mx -= fwdX; mz -= fwdZ; }
         if (f.right) { mx += rightX; mz += rightZ; }
@@ -120,10 +129,27 @@ export class Player {
         this.node.setPosition(this.x, 0, this.z);
         this.node.setRotationFromEuler(0, this.yaw * 180 / Math.PI, 0);
         const camNode = this.node.children[0];
-        camNode.setPosition(0, EYE_H - (this.crouching ? 0.55 : 0) + this.bobY, 0);
-        camNode.setRotationFromEuler(this.pitch * 180 / Math.PI, 0, 0);
+        const crouchDrop = this.crouching ? 0.55 : 0;
+        if (this.viewMode === 0) {
+            camNode.setPosition(0, EYE_H - crouchDrop + this.bobY, 0);
+            camNode.setRotationFromEuler(this.pitch * 180 / Math.PI, 0, 0);
+        } else if (this.viewMode === 1) {
+            // 越肩：玩家右肩后方
+            camNode.setPosition(0.42, EYE_H - crouchDrop + 0.06 + this.bobY, 2.1);
+            camNode.setRotationFromEuler((this.pitch - 0.06) * 180 / Math.PI, 0, 0);
+        } else {
+            // 第三人称：身后更远、更高
+            camNode.setPosition(0, EYE_H + 0.55 - crouchDrop + this.bobY, 3.4);
+            camNode.setRotationFromEuler((this.pitch - 0.18) * 180 / Math.PI, 0, 0);
+        }
 
         // 视角自带阻尼（可选：这里直接设）
+    }
+
+    /** 循环切换视角 0→1→2→0 */
+    cycleView(): number {
+        this.viewMode = (this.viewMode + 1) % 3;
+        return this.viewMode;
     }
 
     die(): void { this.dead = true; }

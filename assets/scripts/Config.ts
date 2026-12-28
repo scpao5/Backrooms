@@ -22,8 +22,6 @@ export const ENEMY_HEAR_WALK = 5.2;
 export const ENEMY_HEAR_SPRINT = 13;
 export const ENEMY_KILL_DIST = 0.95;
 
-export const NOTES_TOTAL = 8;
-
 export const FOG_COLOR = { r: 156, g: 138, b: 55 };
 export const FOG_NEAR = 4.2;
 export const FOG_FAR = 34;
