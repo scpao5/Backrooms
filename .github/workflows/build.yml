@@ -53,7 +53,9 @@ jobs:
 
           # Cocos Creator 是 Electron 应用：构建完成后进程不会自己退出。
           # 所以这里用 Start-Process 启动，然后轮询日志里的完成标记。
-          $argList = @('--project', '.', '--build', 'platform=web-mobile;orientation=landscape;debug=false;sourceMaps=false;buildPath=project://build;outputName=web-mobile')
+          # orientation 要放在 packages.web-mobile 里（通过 configPath JSON 传）
+          $cfg = Join-Path (Get-Location) 'build-config.json'
+          $argList = @('--project', '.', '--build', "configPath=$cfg")
           $p = Start-Process -FilePath $env:COCOS_CREATOR_PATH -ArgumentList $argList -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')
 
           $done = $false
