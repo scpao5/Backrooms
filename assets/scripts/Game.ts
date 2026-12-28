@@ -70,8 +70,72 @@ export class Game extends Component {
 
         this.started = true;
 
+        this.setupDOMUI();
+
         // 玩家模型（防护服，带动画）
         this.loadPlayerModel();
+    }
+
+    /** DOM 覆盖层 UI：摇杆（左下）+ 视角按钮（右上） */
+    private setupDOMUI(): void {
+        if (typeof document === 'undefined') return;
+
+        const mk = (css: string) => { const d = document.createElement('div'); d.style.cssText = css; document.body.appendChild(d); return d; };
+
+        // 摇杆底盘
+        const base = mk('position:fixed;left:24px;bottom:24px;width:140px;height:140px;border-radius:50%;' +
+            'background:rgba(255,255,255,0.10);border:2px solid rgba(255,255,255,0.35);z-index:9999;touch-action:none;');
+        // 摇杆点
+        const knob = mk('position:fixed;left:74px;bottom:74px;width:56px;height:56px;border-radius:50%;' +
+            'background:rgba(255,255,255,0.55);z-index:10000;touch-action:none;pointer-events:none;');
+
+        let active = false;
+        let cx = 0, cy = 0;
+        const R = 70;
+        const el = base as HTMLElement;
+
+        const start = (ev: PointerEvent) => {
+            active = true;
+            const r = el.getBoundingClientRect();
+            cx = r.left + r.width / 2; cy = r.top + r.height / 2;
+            el.setPointerCapture(ev.pointerId);
+            ev.preventDefault();
+        };
+        const move = (ev: PointerEvent) => {
+            if (!active) return;
+            let dx = ev.clientX - cx, dy = ev.clientY - cy;
+            const len = Math.hypot(dx, dy);
+            if (len > R) { dx = dx / len * R; dy = dy / len * R; }
+            // 摇杆点位置
+            knob.style.left = (cx + dx - 28) + 'px';
+            knob.style.bottom = (window.innerHeight - (cy + dy) - 28) + 'px';
+            // 归一化 → 输入（屏幕 dy 向下 → 前进为负）
+            this.player.stickX = dx / R;
+            this.player.stickY = -dy / R;
+            ev.preventDefault();
+        };
+        const end = () => {
+            active = false;
+            knob.style.left = '74px';
+            knob.style.bottom = '74px';
+            this.player.stickX = 0; this.player.stickY = 0;
+        };
+        el.addEventListener('pointerdown', start);
+        el.addEventListener('pointermove', move);
+        el.addEventListener('pointerup', end);
+        el.addEventListener('pointercancel', end);
+
+        // 视角按钮
+        const btn = mk('position:fixed;top:18px;right:18px;padding:10px 16px;border-radius:10px;' +
+            'background:rgba(0,0,0,0.45);color:#fff;font-size:14px;z-index:9999;user-select:none;' +
+            'border:1px solid rgba(255,255,255,0.4);');
+        btn.textContent = '视角: 第一人称';
+        const labels = ['第一人称', '越肩', '第三人称'];
+        btn.addEventListener('pointerdown', (ev) => {
+            ev.preventDefault();
+            const v = this.player.cycleView();
+            btn.textContent = '视角: ' + labels[v];
+        });
     }
 
     /** 加载后室房间场景模型 */
@@ -111,34 +175,25 @@ export class Game extends Component {
     private onTouchStart(e: EventTouch): void {
         if (!this.started) return;
         const p = e.getLocation();
-        if (this.inViewBtn(p.x, p.y)) {
-            this.player.cycleView();
-            return;
-        }
+        // 摇杆/按钮 由 DOM UI 处理（在屏幕左侧 1/2 或右上角）
+        if (this.inDomUI(p.x, p.y)) return;
+        this.lookTouchId = e.getID();
+        this.lastLook = { x: p.x, y: p.y };
+    }
+
+    /** 是否落在 DOM UI 区域（摇杆：左下；按钮：右上） */
+    private inDomUI(x: number, y: number): boolean {
         const vs = view.getVisibleSize();
-        // 左半屏 = 摇杆，右半屏 = 转视角
-        if (p.x < vs.width * 0.5) {
-            this.stickTouchId = e.getID();
-            this.stickOrigin = { x: p.x, y: p.y };
-        } else {
-            this.lookTouchId = e.getID();
-            this.lastLook = { x: p.x, y: p.y };
-        }
+        if (x < vs.width * 0.45 && y < vs.height * 0.55) return true;   // 摇杆区（左下）
+        if (x > vs.width * 0.75 && y > vs.height * 0.75) return true;     // 视角按钮（右上）
+        return false;
     }
 
     private onTouchMove(e: EventTouch): void {
         if (!this.started) return;
         const id = e.getID();
         const p = e.getLocation();
-        if (id === this.stickTouchId) {
-            const R = 120;   // 摇杆半径（屏幕像素）
-            let dx = (p.x - this.stickOrigin.x) / R;
-            let dy = (p.y - this.stickOrigin.y) / R;
-            const len = Math.hypot(dx, dy);
-            if (len > 1) { dx /= len; dy /= len; }
-            this.player.stickX = dx;
-            this.player.stickY = dy;
-        } else if (id === this.lookTouchId) {
+        if (id === this.lookTouchId) {
             const dx = p.x - this.lastLook.x;
             const dy = p.y - this.lastLook.y;
             this.lastLook = { x: p.x, y: p.y };
