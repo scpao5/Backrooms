@@ -11,6 +11,7 @@ import { Entity } from './Entity';
 import { ExitDoor } from './ExitDoor';
 import { N, CELL, ENEMY_COUNT, wrap, wrapDelta } from './Config';
 import { view } from 'cc';
+import { loadGltfModel, GltfModel } from './GltfModel';
 
 const { ccclass } = _decorator;
 
@@ -26,6 +27,7 @@ export class Game extends Component {
     dead = false;
     won = false;
     private mouseDown = false;
+    private playerModel: GltfModel | null = null;
 
     // 触屏摇杆
     private stickTouchId = -1;
@@ -85,6 +87,18 @@ export class Game extends Component {
         this.viewBtnRect = { x0: vs.width - 190, y0: vs.height - 120, x1: vs.width - 20, y1: vs.height - 20 };
 
         this.started = true;
+
+        // 玩家模型（防护服，带动画）
+        this.loadPlayerModel();
+    }
+
+    private loadPlayerModel(): void {
+        // 构建后 resources 里的模型路径
+        const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+        const url = base + 'assets/resources/models/hazmat.gltf';
+        loadGltfModel(url, this.player.node)
+            .then(m => { this.playerModel = m; })
+            .catch(e => console.warn('[Gltf] load fail', e));
     }
 
     private onMouseMove(e: EventMouse): void {
