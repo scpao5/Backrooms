@@ -1,0 +1,9 @@
+{
+  "name": "backrooms-cocos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backrooms - Cocos Creator 3.8",
+  "creator": {
+    "version": "3.8.8"
+  }
+}

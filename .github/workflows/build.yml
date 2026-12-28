@@ -1,0 +1,86 @@
+name: Build WebGL & Deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 缓存 Cocos Creator 3.8.8
+        id: cocos-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/cocos-3.8.8
+          key: cocos-creator-3.8.8-win
+
+      - name: 安装 Cocos Creator 3.8.8
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $install = Join-Path $env:RUNNER_TEMP 'cocos-3.8.8'
+          $editor = Get-ChildItem $install -Filter CocosCreator.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $editor) {
+            $archive = Join-Path $env:RUNNER_TEMP 'cocos-3.8.8.zip'
+            curl.exe --fail --location --retry 3 --output $archive 'https://download.cocos.com/CocosCreator/v3.8.8/CocosCreator-v3.8.8-win-121518.zip'
+            New-Item -ItemType Directory -Path $install -Force | Out-Null
+            tar.exe -xf $archive -C $install
+            $editor = Get-ChildItem $install -Filter CocosCreator.exe -Recurse | Select-Object -First 1
+          }
+          if (-not $editor) { throw 'CocosCreator.exe not found' }
+          "COCOS_CREATOR_PATH=$($editor.FullName)" >> $env:GITHUB_ENV
+
+      - name: 构建 Web Mobile
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $log = Join-Path $env:RUNNER_TEMP 'cocos-build.log'
+          & "$env:COCOS_CREATOR_PATH" --project . --build "platform=web-mobile;debug=false;sourceMaps=false;buildPath=project://build;outputName=web-mobile" 2>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          Write-Host "exit code: $code"
+          # Cocos 3.x 成功退出码 36
+          if ($code -ne 36 -and $code -ne 0) {
+            Write-Host '--- BUILD LOG TAIL ---'
+            Get-Content $log -Tail 200
+            throw "Cocos build failed with exit code $code"
+          }
+          if (-not (Test-Path 'build/web-mobile/index.html')) { throw 'build/web-mobile/index.html not produced' }
+
+      - name: 上传构建日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cocos-build-log
+          path: ${{ runner.temp }}/cocos-build.log
+          if-no-files-found: ignore
+
+      - name: 上传 Web 产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web-mobile
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
