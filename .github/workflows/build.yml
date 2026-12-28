@@ -50,16 +50,37 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $log = Join-Path $env:RUNNER_TEMP 'cocos-build.log'
-          & "$env:COCOS_CREATOR_PATH" --project . --build "platform=web-mobile;debug=false;sourceMaps=false;buildPath=project://build;outputName=web-mobile" 2>&1 | Tee-Object -FilePath $log
-          $code = $LASTEXITCODE
-          Write-Host "exit code: $code"
-          # Cocos 3.x 成功退出码 36
-          if ($code -ne 36 -and $code -ne 0) {
+
+          # Cocos Creator 是 Electron 应用：构建完成后进程不会自己退出。
+          # 所以这里用 Start-Process 启动，然后轮询日志里的完成标记。
+          $argList = @('--project', '.', '--build', 'platform=web-mobile;debug=false;sourceMaps=false;buildPath=project://build;outputName=web-mobile')
+          $p = Start-Process -FilePath $env:COCOS_CREATOR_PATH -ArgumentList $argList -PassThru -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError ($log + '.err')
+
+          $done = $false
+          $timeout = 1800  # 30 分钟
+          $sw = [Diagnostics.Stopwatch]::StartNew()
+          while ($sw.Elapsed.TotalSeconds -lt $timeout) {
+            Start-Sleep -Seconds 5
+            if (Test-Path $log) {
+              $tail = Get-Content $log -Tail 10 -ErrorAction SilentlyContinue
+              if ($tail -match 'build Task \(web-mobile\) Finished') { $done = $true; break }
+              if ($tail -match 'build failed|Build failed|exit with code') { break }
+            }
+            if ($p.HasExited) { break }
+          }
+          Write-Host "build done=$done  elapsed=$($sw.Elapsed.TotalSeconds)s  processExited=$($p.HasExited)"
+
+          # 强制结束还挂着的 Cocos 进程
+          try { if (-not $p.HasExited) { $p.Kill($true) } } catch {}
+          Get-Process -Name CocosCreator -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+          if (-not $done) {
             Write-Host '--- BUILD LOG TAIL ---'
-            Get-Content $log -Tail 200
-            throw "Cocos build failed with exit code $code"
+            Get-Content $log -Tail 200 -ErrorAction SilentlyContinue
+            throw 'Cocos build did not report completion'
           }
           if (-not (Test-Path 'build/web-mobile/index.html')) { throw 'build/web-mobile/index.html not produced' }
+          Write-Host 'OK: build/web-mobile/index.html exists'
 
       - name: 上传构建日志
         if: always()
