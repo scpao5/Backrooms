@@ -28,6 +28,7 @@ export class Game extends Component {
     won = false;
     private mouseDown = false;
     private playerModel: GltfModel | null = null;
+    private sceneModel: GltfModel | null = null;
 
     // 触屏摇杆
     private stickTouchId = -1;
@@ -42,37 +43,18 @@ export class Game extends Component {
         this.maze = new Maze(seed);
         this.maze.build();
 
-        this.world = new World();
-        this.node.addChild(this.world.root);
-        this.world.build(this.maze);
-        this.world.buildArrows(this.maze);
+        // 场景：后室房间模型（backrooms_map.glb）
+        this.loadSceneModel();
 
-        // 玩家
-        const s = this.maze.spawn;
+        // 玩家（房间中心）
         this.player = new Player(this.maze);
-        this.player.x = (s.x + 0.5) * CELL;
-        this.player.z = (s.y + 0.5) * CELL;
+        this.player.x = 0;
+        this.player.z = 0;
         this.node.addChild(this.player.node);
         this.player.bindInput();
 
-        // 实体
-        const comp = this.maze.largestComponent();
-        for (let i = 0; i < ENEMY_COUNT; i++) {
-            for (let t = 0; t < 200; t++) {
-                const c = comp[Math.floor(Math.random() * comp.length)];
-                const cx = c % N, cy = (c / N) | 0;
-                const dx = wrapDelta(cx - s.x), dy = wrapDelta(cy - s.y);
-                if (Math.hypot(dx, dy) < 10) continue;
-                const e = new Entity(this.maze, (cx + 0.5) * CELL, (cy + 0.5) * CELL);
-                this.node.addChild(e.node);
-                this.entities.push(e);
-                break;
-            }
-        }
-
-        // 出口门
-        const ex = this.maze.exit;
-        this.door = new ExitDoor((ex.x + 0.5) * CELL, (ex.y + 0.5) * CELL);
+        // 出口门：放在房间一侧
+        this.door = new ExitDoor(0, 4.5);
         this.node.addChild(this.door.node);
 
         // 鼠标视角
@@ -90,6 +72,18 @@ export class Game extends Component {
 
         // 玩家模型（防护服，带动画）
         this.loadPlayerModel();
+    }
+
+    /** 加载后室房间场景模型 */
+    private loadSceneModel(): void {
+        const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+        const url = base + 'assets/resources/models/backrooms_map.glb';
+        loadGltfModel(url, this.node)
+            .then(m => {
+                this.sceneModel = m;
+                console.log('[Scene] loaded, clips=', m.clips.length);
+            })
+            .catch(e => console.warn('[Scene] load fail', e));
     }
 
     private loadPlayerModel(): void {

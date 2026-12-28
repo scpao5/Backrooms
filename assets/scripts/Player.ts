@@ -109,12 +109,10 @@ export class Player {
         this.velX += (tvx - this.velX) * k;
         this.velZ += (tvz - this.velZ) * k;
 
-        // 移动 + 碰撞
+        // 移动（场景模型 = 后室房间，暂不做迷宫碰撞）
         let nx = this.x + this.velX * dt;
         let nz = this.z + this.velZ * dt;
-        ({ x: nx, z: nz } = resolveCircle(maze, nx, nz, PLAYER_R));
-        this.x = ((nx % (N * CELL)) + N * CELL) % (N * CELL);
-        this.z = ((nz % (N * CELL)) + N * CELL) % (N * CELL);
+        this.x = nx; this.z = nz;
 
         // 头部晃动
         const moving = Math.hypot(this.velX, this.velZ) > 0.4;
