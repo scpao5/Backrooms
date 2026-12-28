@@ -1,3 +1,4 @@
+// @ts-nocheck
 /* Version: 1.0.0 - January 20, 2025 15:35:10 */
 /** @ready */
 var EAccessorComponentType;

@@ -1,3 +1,4 @@
+// @ts-nocheck
 /* Version: 1.1.0-alpha.2 - January 8, 2025 14:37:18 */
 import { ESamplerWrap, ESamplerFilter, EAccessorComponentType, EAccessorType, GLTF, GLTFContextCore, VERSION as VERSION$1 } from './lib-gltf';
 import { assetManager, director, Mat4, Skeleton, js, AnimationClip, animation, MeshRenderer, RealCurve, Color, Texture2D, Vec3, gfx, sys, Mesh, Material, EffectAsset, Asset, Vec4, SpotLight, Light, PointLight, DirectionalLight, renderer, isValid, Node, SkinnedMeshRenderer, Camera } from 'cc';

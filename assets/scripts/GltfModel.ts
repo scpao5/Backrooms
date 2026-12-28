@@ -8,7 +8,7 @@
  */
 import { Node, animation, Animation, AnimationClip } from 'cc';
 // @ts-ignore — 纯 JS 库，无类型
-import { GLTFAsset } from './gltf/cocos-gltf.js';
+import { GLTFAsset } from './gltf/cocos-gltf';
 
 export interface GltfModel {
     node: Node;
