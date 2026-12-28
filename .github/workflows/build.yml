@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -96,6 +96,18 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/web-mobile
+
+      - name: 推送产物到 gh-pages 分支（jsDelivr 访问）
+        if: success()
+        shell: pwsh
+        run: |
+          Push-Location 'build/web-mobile'
+          git init -q
+          git checkout -q -b gh-pages
+          git add -A
+          git -c user.email='actions@github.com' -c user.name='github-actions' commit -q -m 'pages build'
+          git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
+          Pop-Location
 
   deploy:
     needs: build
