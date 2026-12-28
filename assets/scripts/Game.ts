@@ -141,13 +141,71 @@ export class Game extends Component {
     /** 加载后室房间场景模型 */
     private loadSceneModel(): void {
         const base = location.origin + location.pathname.replace(/[^/]*$/, '');
-        const url = base + 'assets/resources/models/backrooms_map.glb';
+        const url = base + 'assets/resources/models/the_backrooms_building_kit_for_sketchfab.glb';
         loadGltfModel(url, this.node)
             .then(m => {
                 this.sceneModel = m;
-                console.log('[Scene] loaded, clips=', m.clips.length);
+                console.log('[Scene] kit loaded, building room...');
+                this.buildKitRoom(m).catch(e => console.warn('[Scene] build fail', e));
             })
             .catch(e => console.warn('[Scene] load fail', e));
+    }
+
+    /** 用 building kit 的零件搭一个 10x10 房间 */
+    private async buildKitRoom(kit: GltfModel): Promise<void> {
+        const root = new Node('KitRoom');
+        this.node.addChild(root);
+
+        // 做模板节点
+        const mkTpl = async (name: string | RegExp): Promise<Node | null> => {
+            try { return await kit.instantiateNode(name); } catch (e) { return null; }
+        };
+        const wallTpl = await mkTpl(/^wall 1$/);
+        const floorTpl = await mkTpl(/floor plane/);
+        const ceilTpl = await mkTpl(/^ceiling$/);
+        const lightTpl = await mkTpl(/^Light$/);
+        console.log('[Scene] templates', !!wallTpl, !!floorTpl, !!ceilTpl, !!lightTpl);
+        if (!floorTpl || !wallTpl) return;
+
+        // 本地复制（clone）并放置
+        const place = (tpl: Node, x: number, y: number, z: number, rotX = 0, rotY = 0, rotZ = 0) => {
+            const n = tpl.clone();
+            n.setParent(root);
+            n.setPosition(x, y, z);
+            n.setRotationFromEuler(rotX, rotY, rotZ);
+            return n;
+        };
+
+        const HALF = 5;       // 房间半边长 5m（10x10）
+        const STEP = 2;       // 每个零件 2m 一格
+        const WALL_H = 1.02;  // wall 1 的 y 中心是 0 -> 抬高 1.02 落地
+
+        // 地板：5x5 块，绕 X 转 -90° 让法线朝上
+        for (let i = 0; i < 5; i++) {
+            for (let j = 0; j < 5; j++) {
+                place(floorTpl, -HALF + 1 + i * STEP, 0, -HALF + 1 + j * STEP, -90, 0, 0);
+            }
+        }
+        // 天花板：10x10 一块，绕 X 转 90°
+        if (ceilTpl) place(ceilTpl, 0, 2.04, 0, 90, 0, 0);
+
+        // 四面墙：每面 5 块 wall 1（长 2m）
+        // 南墙 z = -HALF
+        for (let i = 0; i < 5; i++) place(wallTpl, -HALF + 1 + i * STEP, WALL_H, -HALF, 0, 0, 0);
+        // 北墙 z = +HALF
+        for (let i = 0; i < 5; i++) place(wallTpl, -HALF + 1 + i * STEP, WALL_H, HALF, 0, 180, 0);
+        // 西墙 x = -HALF
+        for (let i = 0; i < 5; i++) place(wallTpl, -HALF, WALL_H, -HALF + 1 + i * STEP, 0, 90, 0);
+        // 东墙 x = +HALF
+        for (let i = 0; i < 5; i++) place(wallTpl, HALF, WALL_H, -HALF + 1 + i * STEP, 0, 270, 0);
+
+        // 灯：天花板下 2 个
+        if (lightTpl) {
+            place(lightTpl, -2, 1.95, 0, 90, 0, 0);
+            place(lightTpl, 2, 1.95, 0, 90, 0, 0);
+        }
+
+        console.log('[Scene] room built');
     }
 
     private loadPlayerModel(): void {

@@ -13,6 +13,9 @@ import { GLTFAsset } from './gltf/cocos-gltf';
 export interface GltfModel {
     node: Node;
     clips: AnimationClip[];
+    asset: any;
+    /** 按名字/正则 实例化单个 gltf 节点（用于 building kit 的零件） */
+    instantiateNode(name: string | RegExp): Promise<Node | null>;
     play(nameOrIndex: number | string): void;
     dispose(): void;
 }
@@ -52,6 +55,8 @@ export async function loadGltfModel(url: string, parent?: Node): Promise<GltfMod
     return {
         node: root,
         clips,
+        asset,
+        instantiateNode: (name: string | RegExp) => asset.instantiateNode(name),
         play(nameOrIndex: number | string) {
             if (!anim || !clips.length) return;
             let clip: AnimationClip | undefined;
