@@ -72,12 +72,41 @@ export class Game extends Component {
         const vs = view.getVisibleSize();
         this.viewBtnRect = { x0: vs.width - 190, y0: vs.height - 120, x1: vs.width - 20, y1: vs.height - 20 };
 
-        this.started = true;
-
         this.setupDOMUI();
+        this.showStartScreen();
 
         // 玩家模型（防护服，带动画）
         this.loadPlayerModel();
+    }
+
+    /** 开始界面（DOM 全屏覆盖层） */
+    private showStartScreen(): void {
+        if (typeof document === 'undefined') { this.started = true; return; }
+
+        const s = document.createElement('div');
+        s.id = 'brStartScreen';
+        s.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:20000;' +
+            'background:radial-gradient(circle at 50% 40%, #3a3418 0%, #0d0c05 100%);' +
+            'display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+            'color:#ffe066;font-family:sans-serif;text-align:center;';
+        s.innerHTML =
+            '<div style="font-size:44px;font-weight:800;letter-spacing:8px;text-shadow:0 0 24px #a88a20;">BACKROOMS</div>' +
+            '<div style="font-size:15px;opacity:.8;margin-top:6px;">后室 · Level 0</div>' +
+            '<div style="font-size:13px;opacity:.55;margin-top:18px;line-height:1.8;">' +
+              '左下角摇杆移动　·　拖动屏幕转视角<br>右上角切换第一人称 / 越肩 / 第三人称<br>找到 EXIT 门 → 跳进坑里</div>' +
+            '<button id="brStartBtn" style="margin-top:34px;padding:14px 44px;font-size:18px;' +
+              'border-radius:10px;border:2px solid #ffe066;background:rgba(255,224,102,.12);color:#ffe066;' +
+              'cursor:pointer;">开 始 游 戏</button>';
+        document.body.appendChild(s);
+
+        const btn = s.querySelector('#brStartBtn') as HTMLElement;
+        const go = (ev: Event) => {
+            ev.preventDefault();
+            s.remove();
+            this.started = true;
+        };
+        btn.addEventListener('click', go);
+        btn.addEventListener('pointerdown', go);
     }
 
     /** DOM 覆盖层 UI：摇杆（左下）+ 视角按钮（右上） */
