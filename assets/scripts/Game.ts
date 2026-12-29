@@ -193,15 +193,15 @@ export class Game extends Component {
         }
     }
 
-    /** Level 0：building kit 搭的房间 */
+    /** Level 0：backrooms_another_level.glb（后室楼层场景） */
     private loadLevel0(): void {
         const base = location.origin + location.pathname.replace(/[^/]*$/, '');
-        const url = base + 'assets/resources/models/the_backrooms_building_kit_for_sketchfab.glb';
+        const url = base + 'assets/resources/models/backrooms_another_level.glb';
         loadGltfModel(url, undefined)
             .then(m => {
                 this.sceneModel = m;
-                console.log('[Scene] kit loaded, building room...');
-                return this.buildKitRoom(m);
+                if (this.levelRoot && m.node) { m.node.parent = this.levelRoot; }
+                console.log('[Scene] level0 loaded');
             })
             .catch(e => console.warn('[Scene] load fail', e));
     }
