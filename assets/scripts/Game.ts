@@ -29,6 +29,10 @@ export class Game extends Component {
     private mouseDown = false;
     private playerModel: GltfModel | null = null;
     private sceneModel: GltfModel | null = null;
+    /** 当前关卡 */
+    private level: number = 0;
+    /** 关卡场景根节点 */
+    private levelRoot: Node | null = null;
 
     // 触屏摇杆
     private stickTouchId = -1;
@@ -44,7 +48,7 @@ export class Game extends Component {
         this.maze.build();
 
         // 场景：后室房间模型（backrooms_map.glb）
-        this.loadSceneModel();
+        this.enterLevel(0);
 
         // 玩家（房间中心）
         this.player = new Player(this.maze);
@@ -139,22 +143,59 @@ export class Game extends Component {
     }
 
     /** 加载后室房间场景模型 */
-    private loadSceneModel(): void {
+    /** 切换关卡 */
+    private enterLevel(id: number): void {
+        this.level = id;
+        console.log('[Level] enter', id);
+
+        // 清掉旧场景
+        if (this.levelRoot && this.levelRoot.isValid) { this.levelRoot.destroy(); }
+        this.levelRoot = new Node('LevelRoot');
+        this.node.addChild(this.levelRoot);
+        this.sceneModel = null;
+
+        if (id === 0) this.loadLevel0();
+        else if (id === 37) this.loadLevel37();
+
+        // 相机 far 要大（泳池房 140x180m）
+        if (this.player && this.player.cam) {
+            this.player.cam.far = id === 37 ? 400 : 120;
+            this.player.cam.updateProjectionMatrix?.();
+        }
+    }
+
+    /** Level 0：building kit 搭的房间 */
+    private loadLevel0(): void {
         const base = location.origin + location.pathname.replace(/[^/]*$/, '');
         const url = base + 'assets/resources/models/the_backrooms_building_kit_for_sketchfab.glb';
-        loadGltfModel(url, this.node)
+        loadGltfModel(url, undefined)
             .then(m => {
                 this.sceneModel = m;
                 console.log('[Scene] kit loaded, building room...');
-                this.buildKitRoom(m).catch(e => console.warn('[Scene] build fail', e));
+                return this.buildKitRoom(m);
             })
             .catch(e => console.warn('[Scene] load fail', e));
+    }
+
+    /** Level 37：泳池房（poolrooms_hires.glb） */
+    private loadLevel37(): void {
+        const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+        const url = base + 'assets/resources/models/poolrooms_hires.glb';
+        loadGltfModel(url, undefined)
+            .then(m => {
+                this.sceneModel = m;
+                if (this.levelRoot && m.node) {
+                    m.node.parent = this.levelRoot;
+                }
+                console.log('[Scene] poolrooms loaded');
+            })
+            .catch(e => console.warn('[Scene37] load fail', e));
     }
 
     /** 用 building kit 的零件搭一个 10x10 房间 */
     private async buildKitRoom(kit: GltfModel): Promise<void> {
         const root = new Node('KitRoom');
-        this.node.addChild(root);
+        (this.levelRoot || this.node).addChild(root);
 
         // 做模板节点
         const mkTpl = async (name: string | RegExp): Promise<Node | null> => {
@@ -278,9 +319,16 @@ export class Game extends Component {
             this.playerModel.node.active = this.player.viewMode !== 0;
         }
 
-        // 出口门：走近 → 打开；掉进坑 → 过关
-        this.door.update(dt, this.player);
-        if (this.door.fell) { this.won = true; return; }
+        // Level 0：出口门 → 掉坑 → 进入 Level 37
+        if (this.level === 0) {
+            this.door.update(dt, this.player);
+            if (this.door.fell) {
+                this.door.fell = false;
+                if (this.door.node) this.door.node.active = false;
+                this.enterLevel(37);
+                return;
+            }
+        }
 
         for (const en of this.entities) {
             en.update(dt, this.maze, this.player);
