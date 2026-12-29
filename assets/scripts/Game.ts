@@ -86,17 +86,13 @@ export class Game extends Component {
         const s = document.createElement('div');
         s.id = 'brStartScreen';
         s.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:20000;' +
-            'background:radial-gradient(circle at 50% 40%, #3a3418 0%, #0d0c05 100%);' +
-            'display:flex;flex-direction:column;align-items:center;justify-content:center;' +
-            'color:#ffe066;font-family:sans-serif;text-align:center;';
+            'background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+            'color:#fff;font-family:sans-serif;text-align:center;';
         s.innerHTML =
-            '<div style="font-size:44px;font-weight:800;letter-spacing:8px;text-shadow:0 0 24px #a88a20;">BACKROOMS</div>' +
-            '<div style="font-size:15px;opacity:.8;margin-top:6px;">后室 · Level 0</div>' +
-            '<div style="font-size:13px;opacity:.55;margin-top:18px;line-height:1.8;">' +
-              '左下角摇杆移动　·　拖动屏幕转视角<br>右上角切换第一人称 / 越肩 / 第三人称<br>找到 EXIT 门 → 跳进坑里</div>' +
-            '<button id="brStartBtn" style="margin-top:34px;padding:14px 44px;font-size:18px;' +
-              'border-radius:10px;border:2px solid #ffe066;background:rgba(255,224,102,.12);color:#ffe066;' +
-              'cursor:pointer;">开 始 游 戏</button>';
+            '<div style="font-size:40px;font-weight:700;letter-spacing:6px;">BACKROOMS</div>' +
+            '<div style="font-size:13px;color:#888;margin-top:14px;">摇杆移动 · 拖动屏幕转视角 · 右上角切视角</div>' +
+            '<button id="brStartBtn" style="margin-top:30px;padding:12px 40px;font-size:16px;' +
+              'border-radius:6px;border:1px solid #fff;background:#000;color:#fff;cursor:pointer;">开始</button>';
         document.body.appendChild(s);
 
         const btn = s.querySelector('#brStartBtn') as HTMLElement;
@@ -113,18 +109,43 @@ export class Game extends Component {
     private setupDOMUI(): void {
         if (typeof document === 'undefined') return;
 
+        // 用户第一次点击屏幕 → 请求全屏并锁定横屏
+        let orientRequested = false;
+        const requestOrient = () => {
+            if (orientRequested) return;
+            orientRequested = true;
+            const de = document.documentElement as any;
+            try {
+                if (de.requestFullscreen) {
+                    de.requestFullscreen().then(() => {
+                        try { (screen as any).orientation?.lock?.('landscape'); } catch (e) {}
+                    }).catch(() => {
+                        try { (screen as any).orientation?.lock?.('landscape'); } catch (e) {}
+                    });
+                } else {
+                    try { (screen as any).orientation?.lock?.('landscape'); } catch (e) {}
+                }
+            } catch (e) {}
+        };
+        document.addEventListener('pointerdown', requestOrient, { once: true });
+
         const mk = (css: string) => { const d = document.createElement('div'); d.style.cssText = css; document.body.appendChild(d); return d; };
 
-        // 摇杆底盘
-        const base = mk('position:fixed;left:24px;bottom:24px;width:140px;height:140px;border-radius:50%;' +
-            'background:rgba(255,255,255,0.10);border:2px solid rgba(255,255,255,0.35);z-index:9999;touch-action:none;');
-        // 摇杆点
-        const knob = mk('position:fixed;left:74px;bottom:74px;width:56px;height:56px;border-radius:50%;' +
-            'background:rgba(255,255,255,0.55);z-index:10000;touch-action:none;pointer-events:none;');
+        // 摇杆底盘（容器）
+        const base = mk('position:fixed;left:24px;bottom:24px;width:140px;height:140px;' +
+            'border-radius:50%;box-sizing:border-box;' +
+            'background:rgba(255,255,255,0.10);border:2px solid rgba(255,255,255,0.35);' +
+            'z-index:9999;touch-action:none;');
+        // 摇杆点（底盘子元素，绝对居中）
+        const knob = document.createElement('div');
+        knob.style.cssText = 'position:absolute;left:50%;top:50%;width:56px;height:56px;' +
+            'border-radius:50%;background:rgba(255,255,255,0.55);' +
+            'transform:translate(-50%,-50%);pointer-events:none;';
+        base.appendChild(knob);
 
         let active = false;
         let cx = 0, cy = 0;
-        const R = 70;
+        const R = 62;                     // 摇杆可拖半径（140的一半-28）
         const el = base as HTMLElement;
 
         const start = (ev: PointerEvent) => {
@@ -139,18 +160,14 @@ export class Game extends Component {
             let dx = ev.clientX - cx, dy = ev.clientY - cy;
             const len = Math.hypot(dx, dy);
             if (len > R) { dx = dx / len * R; dy = dy / len * R; }
-            // 摇杆点位置
-            knob.style.left = (cx + dx - 28) + 'px';
-            knob.style.bottom = (window.innerHeight - (cy + dy) - 28) + 'px';
-            // 归一化 → 输入（屏幕 dy 向下 → 前进为负）
+            knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
             this.player.stickX = dx / R;
             this.player.stickY = -dy / R;
             ev.preventDefault();
         };
         const end = () => {
             active = false;
-            knob.style.left = '74px';
-            knob.style.bottom = '74px';
+            knob.style.transform = 'translate(-50%,-50%)';
             this.player.stickX = 0; this.player.stickY = 0;
         };
         el.addEventListener('pointerdown', start);
